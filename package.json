@@ -24,7 +24,7 @@
     "predeploy": "npm run check && npm test",
     "build": "npm run check && npm test",
     "dev": "wrangler dev",
-    "deploy": "npm run db:migrate:remote && wrangler deploy --config wrangler.json",
+    "deploy": "node scripts/deploy.mjs",
     "tail": "wrangler tail"
   },
   "devDependencies": {

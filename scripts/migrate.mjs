@@ -4,6 +4,8 @@ import { join } from 'node:path';
 
 const remote = process.argv.includes('--remote');
 const target = remote ? '--remote' : '--local';
+const configIndex = process.argv.indexOf('--config');
+const config = configIndex >= 0 && process.argv[configIndex + 1] ? process.argv[configIndex + 1] : 'wrangler.json';
 
 const root = new URL('..', import.meta.url).pathname;
 const wrangler = join(root, 'node_modules', '.bin', process.platform === 'win32' ? 'wrangler.cmd' : 'wrangler');
@@ -11,7 +13,7 @@ const wrangler = join(root, 'node_modules', '.bin', process.platform === 'win32'
 function run(args) {
   if (!existsSync(wrangler)) throw new Error('Local Wrangler is missing; run npm ci first.');
   return new Promise((resolve, reject) => {
-    const child = spawn(wrangler, ['d1', 'migrations', 'apply', 'DB', target], {
+    const child = spawn(wrangler, ['d1', 'migrations', 'apply', 'DB', target, '--config', config], {
       cwd: root,
       stdio: 'inherit',
       shell: process.platform === 'win32'

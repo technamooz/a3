@@ -8,7 +8,6 @@ import { dirname, join } from 'node:path';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const jsonPath = join(root, 'wrangler.json');
-const tomlPath = join(root, 'wrangler.toml');
 const wranglerBin = join(root, 'node_modules', '.bin', process.platform === 'win32' ? 'wrangler.cmd' : 'wrangler');
 const rl = createInterface({ input: process.stdin, output: process.stdout });
 
@@ -96,12 +95,6 @@ async function configureBindings(kvId, d1Id) {
   config.kv_namespaces[0].id = kvId;
   config.d1_databases[0].database_id = d1Id;
   await writeFile(jsonPath, `${JSON.stringify(config, null, 2)}\n`, 'utf8');
-
-  // Keep the legacy TOML file aligned for users who explicitly select it.
-  let toml = await readFile(tomlPath, 'utf8');
-  toml = toml.replace(/(binding\s*=\s*"KV"\s*\n\s*id\s*=\s*)"[^"]*"/m, `$1"${kvId}"`);
-  toml = toml.replace(/(binding\s*=\s*"DB"\s*\n\s*database_name\s*=\s*"technamooz_ai"\s*\n\s*database_id\s*=\s*)"[^"]*"/m, `$1"${d1Id}"`);
-  await writeFile(tomlPath, toml, 'utf8');
 }
 
 async function main() {
@@ -136,7 +129,7 @@ async function main() {
     if (!d1Id) throw new Error('D1 database ID پیدا نشد');
 
     await configureBindings(kvId, d1Id);
-    console.log('wrangler.json و wrangler.toml با bindingهای واقعی به‌روزرسانی شدند.');
+    console.log('wrangler.json با bindingهای واقعی account شما به‌روزرسانی شد.');
 
     const adminPassword = await ask('رمز قوی پنل admin را وارد کنید');
     if (adminPassword.length < 12) throw new Error('رمز admin باید حداقل ۱۲ نویسه باشد');
@@ -159,12 +152,12 @@ async function main() {
 
     const proceed = await ask('اجرای remote migration و deploy انجام شود؟ (Y/n)', 'Y');
     if (proceed.toLowerCase() === 'n') {
-      console.log('Setup متوقف شد. برای ادامه بعداً npm run migrate -- --remote و npm run deploy را اجرا کنید.');
+      console.log('Setup متوقف شد. برای ادامه بعداً npm run migrate -- --remote --config wrangler.json و npm run deploy را اجرا کنید.');
       return;
     }
 
     console.log('اجرای D1 remote migrations…');
-    run(['d1', 'migrations', 'apply', 'technamooz_ai', '--remote', '--config', 'wrangler.json'], { stdio: 'inherit' });
+    run(['d1', 'migrations', 'apply', 'DB', '--remote', '--config', 'wrangler.json'], { stdio: 'inherit' });
     console.log('Deploy Worker و assets…');
     const deployed = run(['deploy', '--config', 'wrangler.json']);
     const workerUrl = deployed.match(/https:\/\/[a-z0-9-]+\.workers\.dev/i)?.[0] || '';

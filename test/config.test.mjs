@@ -34,10 +34,14 @@ test('canonical JSON config uses KV + D1 + Workers AI + run_worker_first', () =>
 test('release has a deterministic build script and installer does not use floating npx Wrangler', () => {
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
   const installer = readFileSync(join(ROOT, 'scripts/install-cloudflare.mjs'), 'utf8');
+  const deploy = readFileSync(join(ROOT, 'scripts/deploy.mjs'), 'utf8');
   assert.match(pkg.scripts.build, /npm run check/);
   assert.match(pkg.scripts.build, /npm test/);
-  assert.match(pkg.scripts.deploy, /wrangler deploy --config wrangler\.json/);
+  assert.equal(pkg.scripts.deploy, 'node scripts/deploy.mjs');
   assert.equal(/npx\s+wrangler/.test(installer), false);
+  assert.equal(installer.includes('wrangler.toml'), false);
+  assert.match(deploy, /'d1', 'migrations', 'apply', 'DB', '--remote'/);
+  assert.match(deploy, /'deploy', '--config'/);
   assert.match(installer, /npm.*ci/);
   assert.match(installer, /node_modules/);
 });
@@ -49,7 +53,7 @@ test('canonical Workers Builds config has no account-specific resource IDs', () 
   assert.equal('database_id' in wrangler.d1_databases[0], false);
   assert.match(wrangler.d1_databases[0].database_name, /^technamooz_ai$/);
   assert.match(pkg.scripts['db:migrate:remote'], /migrations apply DB --remote/);
-  assert.match(pkg.scripts.deploy, /db:migrate:remote/);
+  assert.match(pkg.scripts.deploy, /scripts\/deploy\.mjs/);
 });
 
 test('all provider adapters are configured with HTTPS defaults', () => {
