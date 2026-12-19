@@ -68,21 +68,35 @@
     initThemeMenu();
     bindEvents();
     try {
-      const [config, session, personas] = await Promise.all([
+      const results = await Promise.allSettled([
         api('/api/config'),
         api('/api/session', { method: 'POST', body: {} }),
         api('/api/personas')
       ]);
-      state.config = config;
-      state.session = session;
-      state.personas = personas.personas || [];
+
+      const configResult = results[0];
+      const sessionResult = results[1];
+      const personasResult = results[2];
+
+      if (configResult.status === 'fulfilled') state.config = configResult.value;
+      if (sessionResult.status === 'fulfilled') state.session = sessionResult.value;
+      if (personasResult.status === 'fulfilled') state.personas = personasResult.value.personas || [];
       state.personaMap = new Map(state.personas.map((p) => [p.id, p]));
 
-      state.maintenance = !!(config && config.settings && config.settings.maintenance);
-      updateNotices();
-      renderStatic();
-      updateConnection();
-      restorePrefsFromServer(session);
+      if (state.config) {
+        state.maintenance = !!(state.config.settings && state.config.settings.maintenance);
+        updateNotices();
+        renderStatic();
+        updateConnection();
+      }
+
+      const failed = [configResult, sessionResult, personasResult].find((r) => r.status === 'rejected');
+      if (failed) {
+        renderFatal(failed.reason);
+        return;
+      }
+
+      restorePrefsFromServer(state.session);
       renderCurrent();
       setComposerState();
       messageInputFocus();
@@ -1035,15 +1049,21 @@
   function renderFatal(error) {
     if (!els.chatLog) return;
     const message = String((error && error.message) || error || 'خطای ناشناخته');
-    const setup = !!(error && error.data && error.data.setup);
+    const data = error && error.data && typeof error.data === 'object' ? error.data : {};
+    const bindings = data.bindings && typeof data.bindings === 'object' ? data.bindings : null;
+    const missing = bindings
+      ? Object.entries(bindings).filter(([, ready]) => !ready).map(([name]) => name.toUpperCase()).join(', ')
+      : '';
+    const setup = data.code === 'BINDINGS_MISSING' || !!data.setup;
+    const detail = setup
+      ? 'Bindingهای لازم در Worker کامل نیستند' + (missing ? ': ' + missing : '') + '. در Cloudflare، bindingهای KV، D1 (DB)، Workers AI (AI) و Assets را به همین Worker متصل کن و سپس /health را بررسی کن.'
+      : 'دریافت پاسخ معتبر از سرور ناموفق بود. /health و لاگ‌های همان Worker را بررسی کن.';
     els.chatLog.innerHTML =
       '<div class="empty-state">' +
         '<span class="hero-eyebrow">TECHNAMOOZ — ERROR</span>' +
         '<hr class="hero-rule" />' +
         '<h1 class="hero-title">اتصال برقرار نشد</h1>' +
-        '<p class="hero-sub">' + (setup
-          ? 'فضای ذخیره‌سازی KV هنوز تنظیم نشده است. مدیر باید طبق README یک namespace با نام DB بسازد و شناسهٔ آن را در wrangler.toml قرار دهد.'
-          : 'دریافت تنظیمات از سرور ناموفق بود. اتصال اینترنت و تنظیمات Worker را بررسی کن.') + '</p>' +
+        '<p class="hero-sub">' + esc(detail) + '</p>' +
         '<p class="mini-note" dir="ltr">' + esc(message) + '</p>' +
         '<a class="btn primary" style="align-self:flex-start" href="https://t.me/technamooz_support" target="_blank" rel="noopener">🆘 پشتیبانی @technamooz_support</a>' +
       '</div>';
