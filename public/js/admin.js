@@ -72,8 +72,8 @@
       }
     } catch (e) {
       showLogin();
-      setLoginMessage((e && e.data && e.data.setup)
-        ? 'KV تنظیم نشده است. ابتدا namespace با نام DB بسازید و در wrangler.toml قرار دهید.'
+      setLoginMessage((e && e.data && e.data.code === 'BINDINGS_MISSING')
+        ? 'اتصال Cloudflare کامل نیست. bindingهای KV و D1 را در تنظیمات همین Worker متصل کنید؛ سپس دوباره تلاش کنید.'
         : ('اتصال به سرور برقرار نشد: ' + (e.message || '')), true);
     }
   }

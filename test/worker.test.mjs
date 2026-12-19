@@ -49,7 +49,9 @@ test('Worker public chat, admin panel and Telegram flows', async () => {
     /* ---------------- public config, personas and model lists ---------------- */
     const health = await callWorker(worker, env, '/health');
     assert.equal(health.response.status, 200);
-    assert.equal(health.data.ok, true);
+    assert.equal(health.data.ok, false, 'the lightweight test mock intentionally has no D1 prepare API');
+    assert.equal(health.data.code, 'BINDINGS_MISSING');
+    assert.equal(health.data.d1, false);
     assert.equal(health.data.kv, true);
     assert.equal(health.data.providers.workersai.ready, true);
 
@@ -523,4 +525,21 @@ test('Worker public chat, admin panel and Telegram flows', async () => {
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test('missing Cloudflare bindings return an actionable 503 instead of generic 500', async () => {
+  const health = await callWorker(worker, {}, '/health');
+  assert.equal(health.response.status, 200);
+  assert.equal(health.data.ok, false);
+  assert.equal(health.data.code, 'BINDINGS_MISSING');
+
+  const session = await callWorker(worker, {}, '/api/session', { method: 'POST' });
+  assert.equal(session.response.status, 503);
+  assert.equal(session.data.code, 'BINDINGS_MISSING');
+  assert.equal(session.data.bindings.kv, false);
+  assert.equal(session.data.bindings.d1, false);
+
+  const adminStatus = await callWorker(worker, {}, '/admin/status');
+  assert.equal(adminStatus.response.status, 503);
+  assert.equal(adminStatus.data.code, 'BINDINGS_MISSING');
 });

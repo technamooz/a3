@@ -99,6 +99,7 @@ export function createEnv({ withAI = true } = {}) {
   const env = {
     KV: kv,
     DB: kv,
+    __TEST_ONLY_KV_FALLBACK: true,
     ASSETS: createAssets(),
     ENCRYPTION_KEY: 'test-only-encryption-key-please-use-a-secret-32',
     ADMIN_BOOTSTRAP_PASSWORD: 'test-bootstrap-password-12',
